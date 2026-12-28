@@ -41,6 +41,9 @@ want — a round panetto, or a teglia sized by the Italian pan rule.
 - **The rule of 55** gives the water temperature for the impasto: room + flour + water sum to 55, so the
   water carries whatever the room and the flour do not. The constant is editable, since a hotter mixer
   puts more friction into the dough.
+- **Ice for the water.** Give your tap temperature and the rinfresco says how much of its water to swap for
+  ice: `ice = water × (tap − target) / (tap + 80)`, in Celsius, the 80 being the heat ice takes to melt.
+  The tap temperature is remembered on the device and is not part of a recipe or a link.
 - **Timetable** counts back from the bake time through appretto, staglio, bulk, rinfresco and the biga,
   and adds a bench-tempering step when the balls come out of the fridge.
 - **Metric or imperial.** One switch moves the whole page to °F and oz/lb. State stays metric
