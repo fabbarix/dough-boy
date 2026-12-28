@@ -46,7 +46,7 @@ want — a round panetto, or a teglia sized by the Italian pan rule.
   The tap temperature is remembered on the device and is not part of a recipe or a link.
 - **Mixing has its own slot** — 30 minutes by default, the rest between the two mixes included — so the
   bulk hours count from when the dough leaves the mixer. Set it to 0 to start bulk with the rinfresco.
-- **Night steps are flagged.** Anything hands-on between 11 pm and 6 am is marked in the timetable, with the
+- **Night steps are flagged.** Anything hands-on between 11 pm and 6 am is marked in the timetable and the PDF, with the
   nearest bake time that would keep every step in the day.
 - **Timetable** counts back from the bake time through appretto, staglio, bulk, rinfresco and the biga,
   and adds a bench-tempering step when the balls come out of the fridge.

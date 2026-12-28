@@ -2300,12 +2300,18 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       rows.forEach(function(r){
         var h = 7.4;
         need(h + 2);
+        var night = !r[3] && r[1] !== "Bulk" && isNight(r[0]);
         if(r[3]) bar(ML, y, CW, h, C.fill);
+        if(night) bar(ML, y, CW, h, C.warnSoft);
         var base = y + 5;
         fnt("PlexCond","bold",6.8,C.muted);
         txt(dfD.format(r[0]).toUpperCase(), ML + 1, base, {charSpace:0.3});
-        fnt("PlexMono","bold",9,C.ink);
+        fnt("PlexMono","bold",9,night ? C.warn : C.ink);
         txt(dfT.format(r[0]), ML + 13, base);
+        if(night){   // the word as well as the tint, for a black-and-white printer
+          fnt("PlexCond","bold",7.6,C.warn);
+          txt("NIGHT", ML + CW - 2, base, {align:"right"});
+        }
         fnt("PlexCond","bold",9.6,r[3] ? C.cobalt : C.ink);
         txt(r[1], ML + 36, base);
         if(r[2]){
