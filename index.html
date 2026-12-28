@@ -284,7 +284,7 @@ ol.method b{font-family:var(--mono);font-weight:500;color:var(--ink);font-varian
 
 td.time{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:left;width:1%;white-space:nowrap;color:var(--ink)}
 td.day{font-family:var(--cond);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted-solid);text-align:left;width:1%}
-td.stg{text-align:left;width:99%}
+td.stg{text-align:left;width:99%;white-space:normal}
 td.stg span{color:var(--muted-solid);font-size:12.5px;display:block}
 tr.bake td{background:var(--surface-2);font-weight:600}
 
@@ -358,10 +358,27 @@ footer.note code{font-family:var(--mono);font-size:11.5px;background:var(--surfa
 .sheet-inner iframe{border:0;width:100%;height:100%;background:var(--surface-2)}
 .hintline{flex-basis:100%;margin:2px 0 0 4px;font-size:11.5px;line-height:1.4;color:var(--muted-solid)}
 .hintline strong{color:var(--ink);font-weight:600}
+/* ---------- easy mode ---------- */
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:14px 18px 2px;padding:4px;border-radius:9px;background:var(--surface-2)}
+.modes button{
+  font-family:var(--cond);font-weight:600;font-size:13px;min-height:36px;padding:6px;cursor:pointer;
+  border:1px solid transparent;border-radius:6px;background:none;color:var(--muted-solid);
+}
+.modes button[aria-pressed="true"]{background:var(--surface);border-color:var(--line-strong);color:var(--ink)}
+[data-mode="easy"] .adv,[data-mode="full"] .easy{display:none!important}
+[data-mode="easy"] .all-recipes:has(#rList[hidden]):has(#rName:placeholder-shown){display:none}
+[data-mode="easy"] .duo :is(th,td):last-child,[data-mode="easy"] .duo .meta,
+[data-mode="easy"] .duo header .it:not(.easy),[data-mode="easy"] tr.starter~tr.starter{display:none}
+[data-mode="easy"] .sizes .size,[data-mode="easy"] .shapes .size,[data-mode="easy"] .pans .size{min-height:44px}
+.easy-sum{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;line-height:1.5;color:var(--muted-solid)}
+@media (max-width:900px){
+  [data-mode="easy"] .masthead p:not(.eyebrow){display:none}
+  [data-mode="easy"] .masthead{margin-bottom:16px;padding-bottom:12px}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 
-<div class="wrap">
+<div class="wrap" id="page" data-mode="easy">
   <header class="masthead">
     <div>
       <p class="eyebrow">Metodo indiretto · biga + rinfresco</p>
@@ -372,7 +389,11 @@ footer.note code{font-family:var(--mono);font-size:11.5px;background:var(--surfa
 
   <div class="cols">
     <form class="panel controls" id="controls" autocomplete="off">
-      <fieldset>
+      <div class="modes" role="group" aria-label="How much to show">
+        <button type="button" data-set="easy">Easy</button>
+        <button type="button" data-set="full">More control</button>
+      </div>
+      <fieldset class="all-recipes">
         <legend>My recipes</legend>
         <div class="saver">
           <input type="text" id="rName" maxlength="60" placeholder="Name this recipe" aria-label="Recipe name" enterkeyhint="done">
@@ -394,7 +415,7 @@ footer.note code{font-family:var(--mono);font-size:11.5px;background:var(--surfa
       </fieldset>
       <fieldset>
         <legend>Batch</legend>
-        <div class="units" role="group" aria-label="Measurement system">
+        <div class="units adv" role="group" aria-label="Measurement system">
           <button type="button" class="size" data-imp="0">Metric<span class="g">g &middot; &deg;C</span></button>
           <button type="button" class="size" data-imp="1">Imperial<span class="g">oz &middot; &deg;F</span></button>
         </div>
@@ -413,7 +434,7 @@ footer.note code{font-family:var(--mono);font-size:11.5px;background:var(--surfa
           <button type="button" class="size" data-d="14">14&Prime;<span class="g" data-g="14"></span></button>
           <button type="button" class="size" data-d="16">16&Prime;<span class="g" data-g="16"></span></button>
         </div>
-        <div class="field">
+        <div class="field adv">
           <div class="top"><label for="d">Diameter</label><span class="hint">inches</span></div>
           <div class="pair">
             <input type="range" id="dR" min="6" max="20" step="0.5" value="12">
@@ -442,11 +463,11 @@ footer.note code{font-family:var(--mono);font-size:11.5px;background:var(--surfa
         </div>
         </div>
 
-        <div class="field">
+        <div class="field adv">
           <div class="top"><label for="w" id="wLabel">Weight per panetto</label><span class="hint" id="wHint">grams</span></div>
           <input type="number" id="w" min="80" max="3000" step="1" value="264">
         </div>
-        <details class="more" id="moreBatch">
+        <details class="more adv" id="moreBatch">
           <summary><span class="more-label">Sizing rule</span><span class="more-sum" id="sumBatch"></span></summary>
           <div class="more-body">
             <div id="roundMore">
@@ -487,7 +508,7 @@ footer.note code{font-family:var(--mono);font-size:11.5px;background:var(--surfa
         </details>
       </fieldset>
 
-      <fieldset>
+      <fieldset class="adv">
         <legend>Final formula</legend>
         <div class="field">
           <div class="top"><label for="h">Total hydration</label><span class="hint" id="hOut">65.0 %</span></div>
@@ -517,7 +538,7 @@ footer.note code{font-family:var(--mono);font-size:11.5px;background:var(--surfa
         </details>
       </fieldset>
 
-      <fieldset class="all-more">
+      <fieldset class="all-more adv">
         <legend>Biga</legend>
         <details class="more" id="moreBiga">
           <summary><span class="more-label">Biga formula</span><span class="more-sum" id="sumBiga"></span></summary>
@@ -553,36 +574,36 @@ footer.note code{font-family:var(--mono);font-size:11.5px;background:var(--surfa
           <div class="top"><label for="bake">Into the oven</label></div>
           <input type="datetime-local" id="bake">
         </div>
-        <div class="field">
+        <div class="field adv">
           <div class="top"><label for="troom">Room</label><span class="hint deg">&deg;C</span></div>
           <input type="number" id="troom" min="5" max="35" step="0.5" value="24">
         </div>
-        <p class="derived">
+        <p class="derived adv">
           <span>Water for the impasto</span><b id="twater">19</b>
           <span class="hint" id="twaterHint">&deg;C</span>
         </p>
-        <div class="field">
+        <div class="field adv">
           <div class="top"><label for="tb">Biga ferment</label><span class="hint" id="tbHint">hours</span></div>
           <div class="envs" role="group" aria-label="Where the biga ferments">
             <button type="button" class="size" data-env="envb" data-v="0">Room</button>
             <button type="button" class="size" data-env="envb" data-v="1">Fridge</button>
           </div>
         </div>
-        <div class="field">
+        <div class="field adv">
           <div class="top"><label for="tk">Bulk after rinfresco</label><span class="hint" id="tkHint">hours</span></div>
           <div class="envs" role="group" aria-label="Where the bulk rises">
             <button type="button" class="size" data-env="envk" data-v="0">Room</button>
             <button type="button" class="size" data-env="envk" data-v="1">Fridge</button>
           </div>
         </div>
-        <div class="field">
+        <div class="field adv">
           <div class="top"><label for="ta">Appretto (balls)</label><span class="hint" id="taHint">hours</span></div>
           <div class="envs" role="group" aria-label="Where the balls proof">
             <button type="button" class="size" data-env="enva" data-v="0">Room</button>
             <button type="button" class="size" data-env="enva" data-v="1">Fridge</button>
           </div>
         </div>
-        <details class="more" id="moreTiming">
+        <details class="more adv" id="moreTiming">
           <summary><span class="more-label">Temperatures &amp; hours</span><span class="more-sum" id="sumTiming"></span></summary>
           <div class="more-body">
             <div class="row2">
@@ -632,9 +653,10 @@ footer.note code{font-family:var(--mono);font-size:11.5px;background:var(--surfa
             </div>
           </div>
         </details>
+        <p class="easy easy-sum" id="easySum"></p>
       </fieldset>
 
-      <div class="actions">
+      <div class="actions" id="actions">
         <button type="button" class="btn primary wide" id="pdf">Print recipe as PDF</button>
         <button type="button" class="btn" id="share">Share link</button>
         <button type="button" class="btn" id="qr">QR code</button>
@@ -644,8 +666,8 @@ footer.note code{font-family:var(--mono);font-size:11.5px;background:var(--surfa
       <textarea id="copyOut" hidden readonly aria-label="Recipe text to copy"></textarea>
     </form>
 
-    <main class="stack">
-      <dl class="strip">
+    <main class="stack" id="results">
+      <dl class="strip adv">
         <div class="stat"><dt>Total dough</dt><dd id="sDough">—</dd></div>
         <div class="stat"><dt>Total flour</dt><dd id="sFlour">—</dd></div>
         <div class="stat"><dt>Total water</dt><dd id="sWater">—</dd></div>
@@ -658,7 +680,7 @@ footer.note code{font-family:var(--mono);font-size:11.5px;background:var(--surfa
       <div class="duo">
         <section class="stage biga">
           <header>
-            <h2>Biga</h2><span class="it">impasto indiretto</span>
+            <h2>Biga</h2><span class="it">impasto indiretto</span><span class="it easy">mix this first, then let it rest</span>
             <span class="meta" id="bigaMeta"></span>
           </header>
           <div class="tw"><table>
@@ -669,7 +691,7 @@ footer.note code{font-family:var(--mono);font-size:11.5px;background:var(--surfa
 
         <section class="stage rinf">
           <header>
-            <h2>Rinfresco</h2><span class="it">impasto finale</span>
+            <h2>Rinfresco</h2><span class="it">impasto finale</span><span class="it easy">the final mix: all the biga goes into this</span>
             <span class="meta" id="rinfMeta"></span>
           </header>
           <div class="tw"><table>
@@ -679,8 +701,8 @@ footer.note code{font-family:var(--mono);font-size:11.5px;background:var(--surfa
         </section>
       </div>
 
-      <section class="stage">
-        <header><h2>Final dough</h2><span class="it" id="finalSub">what ends up in the panetti</span>
+      <section class="stage adv">
+        <header><h2 id="hFinal">Final dough</h2><span class="it" id="finalSub">what ends up in the panetti</span>
           <span class="meta" id="finalMeta"></span></header>
         <div class="tw"><table>
           <thead><tr><th>Component</th><th class="wcol">Grams</th><th>% flour</th></tr></thead>
@@ -688,12 +710,12 @@ footer.note code{font-family:var(--mono);font-size:11.5px;background:var(--surfa
         </table></div>
       </section>
 
-      <section class="stage">
+      <section class="stage" id="methodBox">
         <header><h2>Method</h2><span class="it">quantities update with the formula</span></header>
         <ol class="method" id="method"></ol>
       </section>
 
-      <section class="stage">
+      <section class="stage" id="schedBox">
         <header><h2>Timetable</h2><span class="it">counted back from the bake</span>
           <span class="meta" id="schedMeta"></span></header>
         <div class="tw"><table>
@@ -701,7 +723,7 @@ footer.note code{font-family:var(--mono);font-size:11.5px;background:var(--surfa
         </table></div>
       </section>
 
-      <footer class="note">
+      <footer class="note adv">
         <strong>Tonda</strong> follows the rule of 22 — diameter in inches × 22 g — so a 12&Prime; pizza
         takes a 264 g ball. <strong>Teglia</strong> follows the Italian pan rule — width × length in
         centimetres ÷ 2 — so a 30 × 40 cm teglia casalinga takes 600 g, and the standard American sheet
@@ -1433,7 +1455,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 
   function render(){
     var d = compute();
-    renderTables(d); renderAlerts(d); renderMethod(d); renderSchedule(d);
+    renderTables(d); renderAlerts(d); renderMethod(d); renderSchedule(d); syncEasy();
     $("copyOut").value = recipeText(d);
     syncRecipes();
   }
@@ -1502,6 +1524,46 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   }
 
   function update(){ applySchedule(); syncInputs(); render(); persist(); }
+
+  /* ---------- easy mode ----------
+     A view, not a different calculator: every setting keeps its value, and the
+     line under the bake time says what the hidden ones are doing. A first visit
+     starts easy; someone who already has settings here keeps the full page. */
+  var MODE_KEY = "biga.mode.v1", MODE = "easy";
+  var NARROW = window.matchMedia("(max-width:900px)");
+  function setMode(m){
+    MODE = m === "full" ? "full" : "easy";
+    try{ localStorage.setItem(MODE_KEY, MODE); }catch(e){}
+    $("page").dataset.mode = MODE;
+    pressed(".modes button", function(b){ return b.dataset.set === MODE; });
+    placeParts();
+  }
+  function placeParts(){
+    var easy = MODE === "easy", main = $("results"), form = $("controls");
+    // easy puts the clock before the prose, and on a phone the answers before the buttons
+    if(easy) main.insertBefore($("schedBox"), $("methodBox"));
+    else main.insertBefore($("methodBox"), $("schedBox"));
+    var home = easy && NARROW.matches ? main : form;
+    if($("actions").parentNode !== home){ home.appendChild($("actions")); home.appendChild($("copyOut")); }
+  }
+  function syncEasy(){
+    var cold = [["envb","biga"],["envk","bulk rise"],["enva", isPan() ? "panetti" : "balls"]]
+      .filter(function(e){ return S[e[0]]; }).map(function(e){ return e[1]; });
+    var rise = cold.length === 0 ? "Everything rises at room temperature."
+      : cold.length === 3 ? "Everything rises in the fridge."
+      : "In the fridge: " + cold.join(" and ") + ". The rest at room temperature.";
+    $("easySum").textContent = gu(S.w) + " each, " + num(S.h) + " % water, for a kitchen at " + tmpU(S.troom)
+      + ". " + rise + " Use water at " + tmpU(waterTemp()) + " for the final mix. Change any of this under More control.";
+  }
+  document.querySelectorAll(".modes button").forEach(function(b){
+    b.addEventListener("click", function(){ setMode(b.dataset.set); });
+  });
+  if(NARROW.addEventListener) NARROW.addEventListener("change", placeParts);
+  (function(){
+    var m = null, known = false;
+    try{ m = localStorage.getItem(MODE_KEY); known = localStorage.getItem("biga.v1") !== null; }catch(e){}
+    setMode(m || (known ? "full" : "easy"));
+  })();
 
   KEYS.forEach(function(k){
     var el = $(k); if(!el) return;
