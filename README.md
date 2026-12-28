@@ -52,6 +52,9 @@ want — a round panetto, or a teglia sized by the Italian pan rule.
   out of the share link.
 - **Share link** writes every setting into the address as query parameters, and every setting — shape,
   pan, unit, counts and formula — is remembered in `localStorage` for the next visit.
+- **My recipes** keeps named snapshots of the settings in `localStorage`: save, open, update, delete, with
+  an undo for anything that overwrites. The bake time and the metric/imperial switch are left as they are
+  when a recipe opens. Recipes stay in the browser that saved them; the share link is how one travels.
 - **Print recipe as PDF** composes a two-page sheet — formula, method, timetable — as a real vector
   PDF with IBM Plex subset and embedded, generated entirely in the browser.
 

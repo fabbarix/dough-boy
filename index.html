@@ -127,13 +127,14 @@ fieldset>legend+*{margin-top:10px}
 label{font-size:13px;color:var(--ink)}
 .hint{font-size:11.5px;color:var(--muted-solid);font-family:var(--cond);letter-spacing:.02em}
 .pair{display:grid;grid-template-columns:1fr 78px;gap:10px;align-items:center}
-input[type="number"],input[type="datetime-local"]{
+input[type="number"],input[type="datetime-local"],input[type="text"]{
   width:100%;font-family:var(--mono);font-size:13.5px;font-variant-numeric:tabular-nums;
   color:var(--ink);background:var(--surface-2);border:1px solid var(--line-strong);
   border-radius:7px;padding:6px 8px;
 }
 input[type="datetime-local"]{font-size:12.5px}
 input[type="number"]:focus-visible,input[type="datetime-local"]:focus-visible,
+input[type="text"]:focus-visible,
 button:focus-visible,input[type="range"]:focus-visible{
   outline:2px solid var(--focus);outline-offset:2px;
 }
@@ -292,6 +293,24 @@ footer.note{
   font-size:12.5px;color:var(--muted-solid);max-width:78ch;
 }
 footer.note code{font-family:var(--mono);font-size:11.5px;background:var(--surface-2);padding:1px 4px;border-radius:4px}
+/* ---------- saved recipes ---------- */
+.saver{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.saver input[type="text"]{font-family:var(--sans)}
+.saver .btn{padding:6px 14px}
+.recipes{list-style:none;margin:10px 0 0;padding:0;max-height:232px;overflow-y:auto;border:1px solid var(--line);border-radius:7px}
+.recipes li{display:grid;grid-template-columns:minmax(0,1fr) auto;border-bottom:1px solid var(--line)}
+.recipes li:last-child{border-bottom:0}
+.recipes li[data-on]{background:var(--biga-soft)}
+.recipes button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px}
+.recipes button:focus-visible{outline-offset:-2px}
+.recipes .open{text-align:left;padding:6px 10px;font-size:13.5px;line-height:1.35}
+.recipes .open b{display:block;font-weight:600;overflow-wrap:anywhere}
+.recipes li[data-on] .open b{color:var(--biga)}
+.recipes .open span{font-size:11.5px;font-family:var(--cond);color:var(--muted-solid)}
+.recipes .del{width:44px;font-size:17px;color:var(--muted-solid)}
+.recipes .del:hover{color:var(--warn)}
+.recipe-note{margin:8px 0 0;font-size:12px;line-height:1.4;color:var(--muted-solid);overflow-wrap:anywhere}
+.recipe-note button{font:inherit;font-weight:600;color:var(--biga);background:none;border:0;padding:4px 6px;cursor:pointer;text-decoration:underline}
 /* ---------- pdf sheet ---------- */
 .sheet{position:fixed;inset:0;z-index:50;background:rgba(10,13,20,.6);display:grid;place-items:center;padding:20px}
 .sheet-inner{
@@ -321,6 +340,15 @@ footer.note code{font-family:var(--mono);font-size:11.5px;background:var(--surfa
 
   <div class="cols">
     <form class="panel controls" id="controls" autocomplete="off">
+      <fieldset>
+        <legend>My recipes</legend>
+        <div class="saver">
+          <input type="text" id="rName" maxlength="60" placeholder="Name this recipe" aria-label="Recipe name" enterkeyhint="done">
+          <button type="button" class="btn" id="rSave">Save</button>
+        </div>
+        <ul class="recipes" id="rList" aria-label="Saved recipes" hidden></ul>
+        <p class="recipe-note"><span id="rNote" role="status">Saved in this browser only.</span><button type="button" id="rUndo" hidden>Undo</button></p>
+      </fieldset>
       <fieldset>
         <legend>Batch</legend>
         <div class="units" role="group" aria-label="Measurement system">
@@ -1345,6 +1373,7 @@ footer.note code{font-family:var(--mono);font-size:11.5px;background:var(--surfa
     var d = compute();
     renderTables(d); renderAlerts(d); renderMethod(d); renderSchedule(d);
     $("copyOut").value = recipeText(d);
+    syncRecipes();
   }
 
   function clamp(el, v){
@@ -1519,7 +1548,139 @@ footer.note code{font-family:var(--mono);font-size:11.5px;background:var(--surfa
   $("reset").addEventListener("click", function(){
     S = Object.assign({}, DEF); S.bake = defaultBake();
     MODEL = {tb:DEF.tb, tk:DEF.tk, ta:DEF.ta};
-    $("copyOut").hidden = true; update();
+    $("copyOut").hidden = true;
+    setActive(""); $("rName").value = ""; note(""); update();
+  });
+
+  /* ---------- saved recipes ----------
+     Named snapshots of the settings, on this device only. The bake time and the
+     metric/imperial switch stay out: one is about a day, the other about the
+     reader, and neither belongs to the dough. The store is read afresh before
+     every write so two open tabs do not undo each other. */
+  var RECIPES_KEY = "biga.recipes.v1", ACTIVE_KEY = "biga.recipe.v1";
+  var RECIPE_KEYS = KEYS.filter(function(k){ return k !== "bake" && k !== "imp"; });
+  var ACTIVE = "", RECIPES = [], UNDO = null;
+
+  function readRecipes(){
+    try{
+      var a = JSON.parse(localStorage.getItem(RECIPES_KEY));
+      return Array.isArray(a) ? a.filter(function(r){
+        return r && typeof r.name === "string" && r.name && r.s && typeof r.s === "object";
+      }) : [];
+    }catch(e){ return []; }
+  }
+  function writeRecipes(list){
+    try{ localStorage.setItem(RECIPES_KEY, JSON.stringify(list)); }catch(e){ return false; }
+    RECIPES = list; return true;
+  }
+  function nameKey(n){ return n.trim().replace(/\s+/g, " ").toLowerCase(); }
+  function findRecipe(list, name){
+    return list.filter(function(r){ return nameKey(r.name) === nameKey(name); })[0];
+  }
+  function setActive(name){
+    ACTIVE = name;
+    try{ localStorage.setItem(ACTIVE_KEY, name); }catch(e){}
+  }
+  function recipeVal(r, k){
+    return typeof r.s[k] === "number" && isFinite(r.s[k]) ? r.s[k] : DEF[k];
+  }
+  function sameAs(r){ return RECIPE_KEYS.every(function(k){ return S[k] === recipeVal(r, k); }); }
+  function note(msg, undo){
+    UNDO = undo || null;
+    $("rNote").textContent = msg || "Saved in this browser only.";
+    $("rUndo").hidden = !UNDO;
+  }
+  function loadState(next){
+    S = next;
+    // hours that match the model go on following it; typed ones stay put
+    STAGES.forEach(function(k){ GIVEN[k] = true; });
+    applySchedule(true);
+    update();
+  }
+
+  function buildRecipes(){
+    var ul = $("rList");
+    ul.textContent = "";
+    RECIPES.sort(function(a, b){ return a.name.localeCompare(b.name); });
+    RECIPES.forEach(function(r){
+      var li = document.createElement("li"), open = document.createElement("button"),
+          del = document.createElement("button"), b = document.createElement("b");
+      open.type = del.type = "button";
+      open.className = "open"; del.className = "del";
+      b.textContent = r.name;
+      open.appendChild(b); open.appendChild(document.createElement("span"));
+      del.textContent = "\u00d7"; del.setAttribute("aria-label", "Delete " + r.name);
+      open.addEventListener("click", function(){ openRecipe(r); });
+      del.addEventListener("click", function(){ deleteRecipe(r); });
+      li.appendChild(open); li.appendChild(del); ul.appendChild(li);
+    });
+    ul.hidden = !RECIPES.length;
+    syncRecipes();
+  }
+  function syncRecipes(){
+    var lis = $("rList").children;
+    RECIPES.forEach(function(r, i){
+      var li = lis[i]; if(!li) return;
+      var on = !!ACTIVE && nameKey(r.name) === nameKey(ACTIVE), pan = recipeVal(r, "shape") === 1;
+      li.toggleAttribute("data-on", on);
+      if(on) li.firstChild.setAttribute("aria-current", "true"); else li.firstChild.removeAttribute("aria-current");
+      li.firstChild.lastChild.textContent = recipeVal(r, pan ? "pn" : "n") + " \u00d7 " + gu(recipeVal(r, "w"))
+        + (pan ? " teglia" : " tonda") + " \u00b7 " + num(recipeVal(r, "h")) + " % water"
+        + (on && !sameAs(r) ? " \u00b7 changed" : "");
+    });
+    $("rSave").textContent = findRecipe(RECIPES, $("rName").value) ? "Update" : "Save";
+  }
+
+  function openRecipe(r){
+    var prev = Object.assign({}, S), was = ACTIVE, wasName = $("rName").value;
+    var next = Object.assign({}, S);
+    RECIPE_KEYS.forEach(function(k){ next[k] = recipeVal(r, k); });
+    setActive(r.name); $("rName").value = r.name;
+    loadState(next);
+    note("Opened \u201c" + r.name + "\u201d.", function(){
+      setActive(was); $("rName").value = wasName; loadState(prev); note("Back to your previous settings.");
+    });
+  }
+  function saveRecipe(){
+    var name = $("rName").value.trim().replace(/\s+/g, " ");
+    if(!name){ note("Give the recipe a name first."); $("rName").focus(); return; }
+    var list = readRecipes(), old = findRecipe(list, name), s = {};
+    RECIPE_KEYS.forEach(function(k){ s[k] = S[k]; });
+    list = list.filter(function(r){ return r !== old; });
+    list.push({name:name, s:s});
+    if(!writeRecipes(list)){ note("This browser would not store the recipe. Use Share link to keep it."); return; }
+    setActive(name); $("rName").value = name;
+    buildRecipes();
+    note((old ? "Updated \u201c" : "Saved \u201c") + name + "\u201d.", old && function(){
+      var l = readRecipes().filter(function(r){ return nameKey(r.name) !== nameKey(name); });
+      l.push(old);
+      if(writeRecipes(l)){ buildRecipes(); note("Put the earlier \u201c" + old.name + "\u201d back."); }
+    });
+  }
+  function deleteRecipe(r){
+    var was = ACTIVE, on = !!was && nameKey(was) === nameKey(r.name);
+    var list = readRecipes(), gone = findRecipe(list, r.name) || r;
+    if(!writeRecipes(list.filter(function(x){ return x !== gone; }))){ note("Could not delete the recipe."); return; }
+    if(on) setActive("");
+    buildRecipes();
+    note("Deleted \u201c" + gone.name + "\u201d.", function(){
+      var l = readRecipes();
+      if(!findRecipe(l, gone.name)) l.push(gone);
+      if(!writeRecipes(l)) return;
+      if(on) setActive(was);
+      buildRecipes(); note("Restored \u201c" + gone.name + "\u201d.");
+    });
+    $("rUndo").focus();
+  }
+
+  $("rSave").addEventListener("click", saveRecipe);
+  $("rName").addEventListener("input", syncRecipes);
+  $("rName").addEventListener("keydown", function(e){
+    if(e.key === "Enter" && !e.isComposing){ e.preventDefault(); saveRecipe(); }
+  });
+  $("rUndo").addEventListener("click", function(){ var f = UNDO; if(f){ f(); $("rName").focus({preventScroll:true}); } });
+  window.addEventListener("storage", function(e){
+    if(e.key === RECIPES_KEY || e.key === null){ RECIPES = readRecipes(); buildRecipes(); }
   });
 
   function copyText(text, btn, label, okLabel){
@@ -1916,6 +2077,17 @@ footer.note code{font-family:var(--mono);font-size:11.5px;background:var(--surfa
     d.open = (id in openState) ? !!openState[id] : moreDirty(id);
     d.addEventListener("toggle", persistOpen);
   });
+  /* The address bar always carries the settings, so a reload and someone else's
+     link look alike: the recipe last opened is still the current one only if the
+     link changed nothing, or if the settings match it anyway. */
+  RECIPES = readRecipes();
+  var lastOpen = "";
+  try{ lastOpen = localStorage.getItem(ACTIVE_KEY) || ""; }catch(e){}
+  var lastRecipe = lastOpen && findRecipe(RECIPES, lastOpen);
+  if(lastRecipe && (sameAs(lastRecipe) || Object.keys(hashed).every(function(k){ return hashed[k] === stored[k]; }))){
+    ACTIVE = lastRecipe.name; $("rName").value = ACTIVE;
+  }
+  buildRecipes();
   update();
 })();
 </script>
