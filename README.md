@@ -11,6 +11,10 @@ Live at **<https://pizza.orksu.com/>** — repo `fabbarix/dough-boy`.
 Enter the batch and the formula; every gram is derived from the weight of the piece you actually
 want — a round panetto, or a teglia sized by the Italian pan rule.
 
+- **Easy mode** asks for the shape, size, count and bake time, and shows the ingredients and timetable
+  first. It only hides settings, it never changes them, and one line sums up what the hidden ones are
+  doing. New visitors start there; anyone with settings already saved starts on the full page. The choice
+  is kept on the device.
 - **Tonda — the rule of 22.** Diameter in inches × 22 g (12″ → 264 g). The grams-per-inch factor is
   editable, or type a weight directly to override it.
 - **Teglia — the Italian pan rule.** Width × length in centimetres ÷ 2, so a 30 × 40 cm *teglia
