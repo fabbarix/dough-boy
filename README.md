@@ -54,7 +54,10 @@ want — a round panetto, or a teglia sized by the Italian pan rule.
   pan, unit, counts and formula — is remembered in `localStorage` for the next visit.
 - **My recipes** keeps named snapshots of the settings in `localStorage`: save, open, update, delete, with
   an undo for anything that overwrites. The bake time and the metric/imperial switch are left as they are
-  when a recipe opens. Recipes stay in the browser that saved them; the share link is how one travels.
+  when a recipe opens. Recipes stay in the browser that saved them; the share link or QR code is how one travels.
+- **QR code** draws the recipe's link for another phone to scan, generated in the page with
+  [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT, inlined). It carries the
+  recipe's name but not the bake time or the unit system.
 - **Print recipe as PDF** composes a two-page sheet — formula, method, timetable — as a real vector
   PDF with IBM Plex subset and embedded, generated entirely in the browser.
 
