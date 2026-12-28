@@ -1337,7 +1337,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     $("finalMeta").textContent = count()+" × "+gu(S.w)+" "+pieceWord(count())+" · "+sizeLine();
   }
 
-  function renderAlerts(d){
+  function alertsFor(d){
     var a = [];
     if(d.bAddF < 0) a.push(["Starter too large","its "+gu(d.sf)+" of flour exceeds the biga's "+gu(d.bFlour)+". Cut the starter or raise the biga's share of the flour."]);
     if(d.bAddW < 0) a.push(["No water left for the biga","the starter brings "+gu(d.sw)+" but the biga only takes "+gu(d.bWater)+" at "+S.bh+"% hydration."]);
@@ -1359,7 +1359,10 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if(Math.max(S.envb ? 0 : S.troom, S.tdf) > 28) a.push(["Warm enough to shift the flavour",
         "above about " + tmpU(28) + " the bacteria outrun the yeast. The timings still hold, but expect a sourer, slacker dough than the same formula run cool."]);
     }
-    $("alerts").innerHTML = a.map(function(x){
+    return a;
+  }
+  function renderAlerts(d){
+    $("alerts").innerHTML = alertsFor(d).map(function(x){
       return "<div class=\"alert\"><b>"+x[0]+"</b><span>"+x[1]+"</span></div>";
     }).join("");
   }
@@ -2078,8 +2081,15 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     return doc;
   }
 
+  /* the saved recipe the settings belong to, and whether they still match it */
+  function openName(){
+    var r = ACTIVE && findRecipe(RECIPES, ACTIVE);
+    return r ? {name:r.name, same:sameAs(r)} : null;
+  }
   function pdfName(){
-    return "biga-rinfresco-" + count() + "x" + Math.round(S.w) + "g.pdf";
+    var o = openName(), slug = o ? o.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") : "";
+    return (slug || "biga-rinfresco") + "-" + count() + "x" + Math.round(S.w) + "g.pdf";
   }
 
   function buildPdf(){
@@ -2098,30 +2108,69 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     var foot = count() + " × " + gu(S.w) + " " + pieceWord(count()) + "  ·  " + Number(S.h).toFixed(1) + "% hydration  ·  "
              + S.bf + "% biga at " + Number(S.bh).toFixed(1) + "%";
 
+    /* The embedded fonts cover Latin with Italian accents. A name with anything
+       else -- an emoji, another script -- is drawn by the browser instead. */
+    var PDFSET = /^[ -~\u00a7\u00ac\u00b0\u00b1\u00b7\u00c0\u00c8\u00c9\u00cc\u00d2\u00d7\u00d9\u00e0\u00e8\u00e9\u00ec\u00f2\u00f9\u2013\u2014\u2018\u2019\u201c\u201d\u2026\u2032\u2033\u20ac\u2248]*$/;
+    function title(s){
+      var size = 30, lines;
+      if(!PDFSET.test(s)){
+        var cv = document.createElement("canvas"), cx = cv.getContext("2d"), k = 8, px = 10.6*k;
+        var face = "700 " + px + "px 'IBM Plex Sans Condensed',system-ui,sans-serif";
+        cx.font = face;
+        var wpx = Math.ceil(cx.measureText(s).width) + 4;
+        cv.width = wpx; cv.height = Math.ceil(px*1.4);
+        cx.font = face; cx.fillStyle = "rgb(" + C.ink.join() + ")"; cx.textBaseline = "alphabetic";
+        cx.fillText(s, 0, px*1.05);
+        var f = Math.min(1, CW / (wpx/k));
+        doc.addImage(cv.toDataURL("image/png"), "PNG", ML, y - px*1.05/k*f, wpx/k*f, cv.height/k*f);
+        return;
+      }
+      fnt("PlexCond","bold",size,C.ink);
+      while(size > 17 && doc.getTextWidth(s) > CW) fnt("PlexCond","bold",--size);
+      lines = doc.splitTextToSize(s, CW);
+      lines.forEach(function(l, i){ if(i) y += size*0.42; txt(l, ML, y); });
+    }
+    function fit(s, size, w){   // step the size down until the line fits
+      while(size > 5 && (doc.setFontSize(size), doc.getTextWidth(s) > w)) size -= 0.1;
+    }
+    function warnBox(head, body){
+      fnt("Plex","normal",8);
+      var lines = doc.splitTextToSize(body, CW - 9), h = 8.4 + lines.length*3.7;
+      need(h + 3);
+      bar(ML, y, CW, h, C.warnSoft); bar(ML, y, 1.3, h, C.warn);
+      fnt("PlexCond","bold",8.8,C.warn); txt(head, ML + 4.6, y + 4.8);
+      fnt("Plex","normal",8,C.ink); doc.text(lines, ML + 4.6, y + 9, {lineHeightFactor:1.3});
+      y += h + 2;
+    }
+
     function footer(){
       var fy = PH - MB + 6;
       rule(ML, fy - 4.5, CW, C.hair);
       fnt("PlexMono","normal",6.2,C.muted);
       txt(foot, ML, fy);
-      txt(String(page), PW - MR, fy, {align:"right"});
+      txt("printed " + dfLong.format(new Date()) + "  \u00b7  " + page, PW - MR, fy, {align:"right"});
     }
     function nextPage(){ footer(); doc.addPage(); page++; y = MT; }
     function need(h){ if(y + h > PH - MB - 6) nextPage(); }
 
     /* ---- masthead ---- */
     page = 1;
+    var dfLong = new Intl.DateTimeFormat(undefined,{year:"numeric",month:"long",day:"numeric"});
+    var bakeAt = new Date(S.bake), who = openName();
     bar(0, 0, PW, 4.4, C.cobalt);
     fnt("PlexCond","bold",7.2,C.muted);
     txt("METODO INDIRETTO   ·   BIGA + RINFRESCO", ML, y, {charSpace:0.5});
     y += 11;
-    fnt("PlexCond","bold",30,C.ink);
-    txt("Biga & Rinfresco", ML, y);
-    fnt("PlexMono","normal",7.2,C.muted);
-    txt(new Intl.DateTimeFormat(undefined,{year:"numeric",month:"long",day:"numeric"}).format(new Date()),
-        PW - MR, y, {align:"right"});
+    if(!isNaN(bakeAt.getTime())){
+      fnt("PlexMono","bold",7.6,C.ink);
+      txt("Bake " + new Intl.DateTimeFormat(undefined,{weekday:"long",year:"numeric",month:"long",day:"numeric",
+        hour:"numeric",minute:"2-digit"}).format(bakeAt).replace(/[\u202f\u00a0]/g, " "), PW - MR, y - 11, {align:"right"});
+    }
+    title(who ? who.name : "Biga & Rinfresco");
     y += 6.6;
     fnt("Plex","normal",9.6,C.mid);
-    txt(count() + " " + pieceWord(count()) + " of " + gu(S.w) + "  —  " + sizeTail(), ML, y);
+    txt(count() + " " + pieceWord(count()) + " of " + gu(S.w) + "  \u2014  " + sizeTail()
+        + (who && !who.same ? "  \u2014  changed since it was saved" : ""), ML, y);
     y += 4.2;
     rule(ML, y, CW, C.ink, 0.7); y += 0.7;
 
@@ -2144,27 +2193,24 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     rule(ML, y, CW, C.line, 0.3); y += 6.2;
 
     fnt("PlexMono","normal",7.5,C.mid);
-    txt("hydration " + Number(S.h).toFixed(1) + "%   ·   biga " + S.bf + "% of the flour at "
-        + Number(S.bh).toFixed(1) + "%   ·   starter " + S.sp + "% of flour at 100%   ·   salt "
-        + Number(S.salt).toFixed(2) + "%   ·   malt " + Number(S.malt).toFixed(2) + "%", ML, y);
-    y += 9;
+    [ "hydration " + num(S.h) + "%  \u00b7  biga " + S.bf + "% of the flour at " + num(S.bh) + "%  \u00b7  starter " + S.sp
+        + "% of flour at 100%  \u00b7  salt " + num(S.salt) + "%  \u00b7  malt " + num(S.malt) + "%",
+      "kitchen " + tmpU(S.troom) + "  \u00b7  flour " + tmpU(S.tflour) + "  \u00b7  biga mixed at " + tmpU(S.tdb)
+        + "  \u00b7  dough mixed at " + tmpU(S.tdf) + (S.envb || S.envk || S.enva ? "  \u00b7  fridge " + tmpU(S.tfridge) : "")
+    ].forEach(function(s){ fit(s, 7.5, CW); txt(s, ML, y); y += 4.6; });
+    y += 2;
 
-    if(d.noRinfFlour){
-      need(16);
-      bar(ML, y - 4.6, CW, 10, C.warnSoft);
-      bar(ML, y - 4.6, 1.3, 10, C.warn);
-      fnt("Plex","normal",8,C.warn);
-      txt("Biga with 100% of flour — rinfresco requires no flour", ML + 4.6, y + 1.8);
-      y += 13;
-    }
+    var warns = alertsFor(d);
+    warns.forEach(function(a){ warnBox(a[0], a[1].charAt(0).toUpperCase() + a[1].slice(1)); });
+    if(warns.length) y += 3;
 
     /* ---- tables ---- */
     function drawTable(x, w, y0, rows){
       var gR = x + w - (w > 120 ? 32 : 19), pR = x + w, yy = y0;
       fnt("PlexCond","bold",6.3,C.muted);
       txt("INGREDIENT", x, yy + 3.2, {charSpace:0.3});
-      txt(isImp() ? "WEIGHT" : "GRAMS", gR, yy + 3.2, {align:"right", charSpace:0.3});
-      txt("% FLOUR", pR, yy + 3.2, {align:"right", charSpace:0.3});
+      txt(isImp() ? "WEIGHT" : "GRAMS", gR - (isImp() ? 6 : 5)*0.3, yy + 3.2, {align:"right", charSpace:0.3});
+      txt("% FLOUR", pR - 2.1, yy + 3.2, {align:"right", charSpace:0.3});
       yy += 5.4;
       rule(x, yy, w, C.line, 0.3); yy += 0.3;
       rows.forEach(function(r){
@@ -2174,6 +2220,10 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         else if(r.kind === "sub") fnt("Plex","italic",7.7,C.muted);
         else fnt("Plex","normal",8.9,C.ink);
         txt(r.label, x + (r.kind === "sub" ? 4.5 : 0), base);
+        if(r.cup){
+          var lw = doc.getTextWidth(r.label);
+          fnt("Plex","italic",7.2,C.muted); txt(r.cup, x + lw + 2.4, base);
+        }
         fnt("PlexMono","bold", r.kind === "sub" ? 7.5 : 8.8, r.kind === "sub" ? C.muted : C.ink);
         txt(r.grams, gR, base, {align:"right"});
         fnt("PlexMono","normal",7.1,C.muted);
@@ -2202,19 +2252,22 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 
     var F = d.F, colW = (CW - 8) / 2;
     var bigaRows = [
-      {label:"Flour", grams:pdfWt(d.bAddF), pct:pc(d.bAddF/F)},
-      {label:"Water", grams:pdfWt(d.bAddW), pct:pc(d.bAddW/F)},
-      {label:"Sourdough starter", grams:pdfWt(d.starter), pct:pc(d.starter/F)},
+      {label:"Flour", cup:cupsOf(d.bAddF,"flour"), grams:pdfWt(d.bAddF), pct:pc(d.bAddF/F)},
+      {label:"Water", cup:cupsOf(d.bAddW,"water"), grams:pdfWt(d.bAddW), pct:pc(d.bAddW/F)},
+      {label:"Sourdough starter", cup:cupsOf(d.starter,"starter"), grams:pdfWt(d.starter), pct:pc(d.starter/F)},
       {label:"flour from the starter", grams:pdfWt(d.sf), pct:pc(d.sf/F), kind:"sub"},
       {label:"water from the starter", grams:pdfWt(d.sw), pct:pc(d.sw/F), kind:"sub"},
       {label:"Biga total", grams:pdfWt(d.bigaMass), pct:pc(d.bigaMass/F), kind:"sum"}
     ];
+    var plan = icePlan(d.rWater), iced = plan && plan.ice ? plan : null;
     var rinfRows = [
       {label:"Biga, all of it", grams:pdfWt(d.bigaMass), pct:pc(d.bigaMass/F)},
-      {label:"Flour", grams:pdfWt(d.rFlour), pct:pc(d.rFlour/F), skip:d.noRinfFlour},
-      {label:"Water", grams:pdfWt(d.rWater), pct:pc(d.rWater/F)},
-      {label:"Salt", grams:pdfWt(d.salt), pct:pc(d.salt/F)},
-      {label:"Malt", grams:pdfWt(d.malt), pct:pc(d.malt/F)},
+      {label:"Flour", cup:cupsOf(d.rFlour,"flour"), grams:pdfWt(d.rFlour), pct:pc(d.rFlour/F), skip:d.noRinfFlour},
+      {label:"Water at " + tmpU(waterTemp()), cup:cupsOf(d.rWater,"water"), grams:pdfWt(d.rWater), pct:pc(d.rWater/F)},
+      {label:"from the tap, at " + (TAP === null ? "" : tmpU(TAP)), grams:pdfWt(iced ? iced.tap : 0), pct:iced ? pc(iced.tap/F) : "", kind:"sub", skip:!iced},
+      {label:"as ice", grams:pdfWt(iced ? iced.ice : 0), pct:iced ? pc(iced.ice/F) : "", kind:"sub", skip:!iced},
+      {label:"Salt", cup:cupsOf(d.salt,"salt"), grams:pdfWt(d.salt), pct:pc(d.salt/F)},
+      {label:"Malt", cup:cupsOf(d.malt,"malt"), grams:pdfWt(d.malt), pct:pc(d.malt/F)},
       {label:"Final dough", grams:pdfWt(d.finalMass), pct:pc(d.finalMass/F), kind:"sum"}
     ].filter(function(r){ return !r.skip; });
     var rh = d.rFlour > 0 ? (d.rWater / d.rFlour * 100).toFixed(0) + "% of that flour" : "—";
@@ -2236,12 +2289,34 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 
     heading("Final dough", isPan() ? "what goes into each teglia" : "what ends up in the panetti");
     y = drawTable(ML, CW, y, [
-      {label:"Flour", grams:pdfWt(d.F), pct:"100.0%"},
-      {label:"Water", grams:pdfWt(d.Wt), pct:pc(d.Wt/F)},
-      {label:"Salt", grams:pdfWt(d.salt), pct:pc(d.salt/F)},
-      {label:"Malt", grams:pdfWt(d.malt), pct:pc(d.malt/F)},
+      {label:"Flour", cup:cupsOf(d.F,"flour"), grams:pdfWt(d.F), pct:"100.0%"},
+      {label:"Water", cup:cupsOf(d.Wt,"water"), grams:pdfWt(d.Wt), pct:pc(d.Wt/F)},
+      {label:"Salt", cup:cupsOf(d.salt,"salt"), grams:pdfWt(d.salt), pct:pc(d.salt/F)},
+      {label:"Malt", cup:cupsOf(d.malt,"malt"), grams:pdfWt(d.malt), pct:pc(d.malt/F)},
       {label:count() + " " + pieceWord(count()) + " of " + gu(S.w), grams:pdfWt(d.W), pct:pc(d.W/F), kind:"sum"}
-    ]) + 10;
+    ]) + 7;
+
+    /* ---- qr and notes: under the formula if there is room, else at the end ---- */
+    var KEEP = 37, kept = false;
+    function drawKeep(q){
+      var c = qrcode(0, "M"), link = qrUrl(who && who.same ? who.name : ""), x0 = ML + 44;
+      c.addData(link); c.make();
+      var n = c.getModuleCount(), m = q / n, top = y + 5;
+      fnt("PlexCond","bold",12.5,C.ink); txt("Scan to open", ML, y + 2.4); txt("Bake notes", x0, y + 2.4);
+      doc.setFillColor(0,0,0);
+      for(var r = 0; r < n; r++) for(var k = 0; k < n; k++){
+        if(!c.isDark(r, k)) continue;
+        var run = 1; while(k + run < n && c.isDark(r, k + run)) run++;
+        doc.rect(ML + k*m, top + r*m, run*m, m + 0.01, "F");   // a hair over, so no seams show
+        k += run;
+      }
+      doc.link(ML, top, q, q, {url:link});
+      for(var i = 1; i*7.7 <= q + 0.2; i++) rule(x0, top + i*7.7, CW - 44, C.line, 0.25);
+      y = top + q + 4; kept = true;
+    }
+    // a code under 23 mm is hard to scan off paper, so below that it waits for the end
+    var spare = PH - MB - y - 5;
+    if(spare >= 23) drawKeep(Math.min(31, spare));
 
     /* ---- method ---- */
     nextPage();
@@ -2264,7 +2339,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     steps.forEach(function(s,i){
       fnt("Plex","normal",8.6);
       var body = doc.splitTextToSize(s[1], CW - 14);
-      var h = 6.2 + body.length * 3.9 + 3.4;
+      var h = 6.2 + body.length * 3.9 + 2.8;
       need(h + 2);
       fnt("PlexMono","normal",7.4,C.muted);
       txt(("0" + (i+1)).slice(-2), ML, y + 4.4);
@@ -2274,19 +2349,19 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       doc.text(body, ML + 14, y + 9.6, {lineHeightFactor:1.32});
       y += h;
       rule(ML, y, CW, C.hair);
-      y += 3.4;
+      y += 2.8;
     });
-    y += 6;
+    y += 3;
 
     /* ---- timetable ---- */
     var t = new Date(S.bake);
     if(!isNaN(t.getTime())){
-      heading("Timetable", "counted back from the bake \u00b7 " + envLine());
+      heading("Timetable", num(Math.round((S.tb + S.tm/60 + S.tk + S.ta)*10)/10) + " h from biga to oven \u00b7 " + envLine());
       var HR = 3600000;
       var appretto = new Date(t - S.ta*HR), bulk = new Date(appretto - S.tk*HR);
       var mix = new Date(bulk - S.tm*60000), bigaMix = new Date(mix - S.tb*HR), refresh = new Date(bigaMix - 6*HR);
       var dfT = new Intl.DateTimeFormat(undefined,{hour:"2-digit",minute:"2-digit"});
-      var dfD = new Intl.DateTimeFormat(undefined,{weekday:"short"});
+      var dfD = new Intl.DateTimeFormat(undefined,{weekday:"short",day:"numeric",month:"short"});
       var rows = [
         [refresh, "Refresh the starter", "so it peaks as the biga is mixed", 0],
         [bigaMix, "Impasto biga", "flour, water and starter only", 0],
@@ -2300,25 +2375,33 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       rows.forEach(function(r){
         var h = 7.4;
         need(h + 2);
+        var night = !r[3] && r[1] !== "Bulk" && isNight(r[0]);
         if(r[3]) bar(ML, y, CW, h, C.fill);
+        if(night) bar(ML, y, CW, h, C.warnSoft);
         var base = y + 5;
         fnt("PlexCond","bold",6.8,C.muted);
         txt(dfD.format(r[0]).toUpperCase(), ML + 1, base, {charSpace:0.3});
-        fnt("PlexMono","bold",9,C.ink);
-        txt(dfT.format(r[0]), ML + 13, base);
+        fnt("PlexMono","bold",9,night ? C.warn : C.ink);
+        txt(dfT.format(r[0]), ML + 24, base);
+        if(night){   // the word as well as the tint, for a black-and-white printer
+          fnt("PlexCond","bold",7.6,C.warn);
+          txt("NIGHT", ML + CW - 2, base, {align:"right"});
+        }
         fnt("PlexCond","bold",9.6,r[3] ? C.cobalt : C.ink);
-        txt(r[1], ML + 36, base);
+        txt(r[1], ML + 45, base);
         if(r[2]){
           var tw2 = doc.getTextWidth(r[1]);
           fnt("Plex","italic",8,C.muted);
-          txt(r[2], ML + 36 + tw2 + 3.5, base);
+          txt(r[2], ML + 45 + tw2 + 3.5, base);
         }
         y += h;
         rule(ML, y, CW, r[3] ? C.line : C.hair, r[3] ? 0.3 : 0.2);
         y += 0.2;
       });
-      y += 8;
+      y += 5;
     }
+
+    if(!kept){ need(KEEP); drawKeep(31); y += 2; }
 
     /* ---- colophon ---- */
     need(18);

@@ -46,7 +46,7 @@ want — a round panetto, or a teglia sized by the Italian pan rule.
   The tap temperature is remembered on the device and is not part of a recipe or a link.
 - **Mixing has its own slot** — 30 minutes by default, the rest between the two mixes included — so the
   bulk hours count from when the dough leaves the mixer. Set it to 0 to start bulk with the rinfresco.
-- **Night steps are flagged.** Anything hands-on between 11 pm and 6 am is marked in the timetable, with the
+- **Night steps are flagged.** Anything hands-on between 11 pm and 6 am is marked in the timetable and the PDF, with the
   nearest bake time that would keep every step in the day.
 - **Timetable** counts back from the bake time through appretto, staglio, bulk, rinfresco and the biga,
   and adds a bench-tempering step when the balls come out of the fridge.
@@ -72,7 +72,8 @@ want — a round panetto, or a teglia sized by the Italian pan rule.
 - **QR code** draws the recipe's link for another phone to scan, generated in the page with
   [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT, inlined). It carries the
   recipe's name but not the bake time or the unit system.
-- **Print recipe as PDF** composes a two-page sheet — formula, method, timetable — as a real vector
+- **Print recipe as PDF** composes a two-page sheet — formula, method, timetable, any warnings on
+  the page, a QR code back to the recipe and room for notes — under the recipe's own name, as a real vector
   PDF with IBM Plex subset and embedded, generated entirely in the browser.
 
 ## Fermentation timing
