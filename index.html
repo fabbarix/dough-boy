@@ -1559,7 +1559,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   });
 
   // switching units converts what is already there, so the pan keeps its size
-  document.querySelectorAll(".units .size").forEach(function(b){
+  document.querySelectorAll(".units .size[data-unit]").forEach(function(b){
     b.addEventListener("click", function(){
       var u = Number(b.dataset.unit);
       if(u !== S.unit){
