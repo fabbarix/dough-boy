@@ -293,6 +293,27 @@ footer.note{
   font-size:12.5px;color:var(--muted-solid);max-width:78ch;
 }
 footer.note code{font-family:var(--mono);font-size:11.5px;background:var(--surface-2);padding:1px 4px;border-radius:4px}
+/* ---------- bake log ---------- */
+.log-form{display:grid;gap:8px;margin-top:10px}
+.log-form textarea,.log-form input{
+  width:100%;font-family:var(--sans);font-size:13.5px;line-height:1.45;color:var(--ink);
+  background:var(--surface-2);border:1px solid var(--line-strong);border-radius:7px;padding:7px 8px;
+}
+.log-form textarea{min-height:68px;resize:vertical;display:block}
+.log-form textarea:focus-visible,.log-form input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.log-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.log-row .btn{padding:6px 14px}
+.log{list-style:none;margin:12px 0 0;padding:0;max-height:300px;overflow-y:auto}
+.log li{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:8px 0;border-top:1px solid var(--line)}
+.log b{font-family:var(--cond);font-size:12.5px;font-weight:600}
+.log p{grid-column:1;margin:2px 0 0;font-size:13.5px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.log small{grid-column:1;margin-top:3px;font-family:var(--cond);font-size:11.5px;color:var(--muted-solid)}
+.log button{
+  grid-column:2;grid-row:1 / span 3;align-self:start;width:44px;height:44px;margin-top:-8px;
+  font-size:17px;color:var(--muted-solid);background:none;border:0;cursor:pointer;
+}
+.log button:hover{color:var(--warn)}
+.log button:focus-visible{outline-offset:-2px}
 /* ---------- saved recipes ---------- */
 .saver{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .saver input[type="text"]{font-family:var(--sans)}
@@ -358,7 +379,18 @@ footer.note code{font-family:var(--mono);font-size:11.5px;background:var(--surfa
           <button type="button" class="btn" id="rSave">Save</button>
         </div>
         <ul class="recipes" id="rList" aria-label="Saved recipes" hidden></ul>
-        <p class="recipe-note"><span id="rNote" role="status">Saved in this browser only.</span><button type="button" id="rUndo" hidden>Undo</button></p>
+        <p class="recipe-note"><span id="rNote" role="status">Saved in this browser only. Each recipe keeps its own bake log.</span><button type="button" id="rUndo" hidden>Undo</button></p>
+        <details class="more" id="bakeLog" hidden>
+          <summary><span class="more-label">Bake log</span><span class="more-sum" id="logSum"></span></summary>
+          <div class="log-form">
+            <textarea id="logText" maxlength="1000" aria-label="How the bake came out" placeholder="How did it come out?"></textarea>
+            <div class="log-row">
+              <input type="date" id="logDate" aria-label="Date of the bake">
+              <button type="button" class="btn" id="logAdd">Add note</button>
+            </div>
+          </div>
+          <ul class="log" id="logList" aria-label="Past bakes"></ul>
+        </details>
       </fieldset>
       <fieldset>
         <legend>Batch</legend>
@@ -1617,7 +1649,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   function sameAs(r){ return RECIPE_KEYS.every(function(k){ return S[k] === recipeVal(r, k); }); }
   function note(msg, undo){
     UNDO = undo || null;
-    $("rNote").textContent = msg || "Saved in this browser only.";
+    $("rNote").textContent = msg || "Saved in this browser only. Each recipe keeps its own bake log.";
     $("rUndo").hidden = !UNDO;
   }
   function loadState(next){
@@ -1659,7 +1691,95 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         + (on && !sameAs(r) ? " \u00b7 changed" : "");
     });
     $("rSave").textContent = findRecipe(RECIPES, $("rName").value) ? "Update" : "Save";
+    syncLog();
   }
+
+  /* ---------- bake log ----------
+     Notes hang off the recipe they belong to. Each one keeps the settings in
+     force when it was written, because the recipe goes on changing and "too
+     slack" means little without the hydration it was said about. */
+  var LOG_FOR = null, LOG_IMP = -1, DRAFTS = {};
+  function logOf(r){
+    return Array.isArray(r.log) ? r.log.filter(function(e){
+      return e && typeof e.note === "string" && typeof e.d === "string";
+    }) : [];
+  }
+  function today(){
+    var d = new Date(), p = function(x){ return String(x).padStart(2, "0"); };
+    return d.getFullYear() + "-" + p(d.getMonth()+1) + "-" + p(d.getDate());
+  }
+  function dayText(s){
+    var d = new Date(s + "T12:00");
+    if(isNaN(d.getTime())) return s;
+    return new Intl.DateTimeFormat(undefined, {day:"numeric", month:"short", year:"numeric"}).format(d);
+  }
+  function setText(s){
+    var e = {s: s && typeof s === "object" ? s : {}}, v = function(k){ return recipeVal(e, k); };
+    var pan = v("shape") === 1;
+    return v(pan ? "pn" : "n") + " \u00d7 " + gu(v("w")) + " \u00b7 " + num(v("h")) + " % water \u00b7 room "
+      + tmpU(v("troom")) + " \u00b7 " + num(v("tb")) + " / " + num(v("tk")) + " / " + num(v("ta")) + " h";
+  }
+  function snapshot(){
+    var s = {};
+    RECIPE_KEYS.forEach(function(k){ s[k] = S[k]; });
+    return s;
+  }
+  function syncLog(){
+    var r = (ACTIVE && findRecipe(RECIPES, ACTIVE)) || null;
+    if(r === LOG_FOR && S.imp === LOG_IMP) return;
+    // an unfinished note stays with the recipe it was being written for
+    if(LOG_FOR) DRAFTS[nameKey(LOG_FOR.name)] = $("logText").value;
+    var moved = !LOG_FOR || !r || nameKey(r.name) !== nameKey(LOG_FOR.name);
+    LOG_FOR = r; LOG_IMP = S.imp;
+    $("bakeLog").hidden = !r;
+    if(!r) return;
+    if(moved){ $("logText").value = DRAFTS[nameKey(r.name)] || ""; $("logDate").value = today(); }
+    var log = logOf(r).reverse().sort(function(a, b){ return a.d < b.d ? 1 : a.d > b.d ? -1 : 0; });
+    $("logSum").textContent = log.length
+      ? log.length + (log.length === 1 ? " bake" : " bakes") + " \u00b7 last " + dayText(log[0].d) : "no bakes noted yet";
+    var ul = $("logList");
+    ul.textContent = ""; ul.hidden = !log.length;
+    log.forEach(function(e){
+      var li = document.createElement("li"), b = document.createElement("b"), p = document.createElement("p"),
+          small = document.createElement("small"), del = document.createElement("button");
+      b.textContent = dayText(e.d); p.textContent = e.note; small.textContent = setText(e.s);
+      del.type = "button"; del.textContent = "\u00d7";
+      del.setAttribute("aria-label", "Delete the note from " + dayText(e.d));
+      del.addEventListener("click", function(){ deleteNote(r.name, e); });
+      [b, p, small, del].forEach(function(x){ li.appendChild(x); });
+      ul.appendChild(li);
+    });
+  }
+  /* rewrite one recipe's log against the store as it stands now */
+  function editLog(name, fn){
+    var list = readRecipes(), r = findRecipe(list, name);
+    if(!r) return false;
+    r.log = fn(logOf(r));
+    if(!writeRecipes(list)) return false;
+    buildRecipes();
+    return true;
+  }
+  function addNote(){
+    var text = $("logText").value.trim(), r = LOG_FOR;
+    if(!r) return;
+    if(!text){ note("Write a few words about the bake first."); $("logText").focus(); return; }
+    var e = {id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+             d: $("logDate").value || today(), note: text, s: snapshot()};
+    if(!editLog(r.name, function(l){ return l.concat(e); })){ note("This browser would not store the note."); return; }
+    $("logText").value = ""; $("logDate").value = today();
+    delete DRAFTS[nameKey(r.name)];
+    note("Bake noted on \u201c" + r.name + "\u201d.");
+  }
+  function deleteNote(name, e){
+    if(!editLog(name, function(l){ return l.filter(function(x){ return x.id !== e.id; }); })){
+      note("Could not delete the note."); return;
+    }
+    note("Deleted the note from " + dayText(e.d) + ".", function(){
+      if(editLog(name, function(l){ return l.concat(e); })) note("Note restored.");
+    });
+    $("rUndo").focus();
+  }
+  $("logAdd").addEventListener("click", addNote);
 
   function openRecipe(r){
     var prev = Object.assign({}, S), was = ACTIVE, wasName = $("rName").value;
@@ -1674,16 +1794,16 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   function saveRecipe(){
     var name = $("rName").value.trim().replace(/\s+/g, " ");
     if(!name){ note("Give the recipe a name first."); $("rName").focus(); return; }
-    var list = readRecipes(), old = findRecipe(list, name), s = {};
-    RECIPE_KEYS.forEach(function(k){ s[k] = S[k]; });
+    var list = readRecipes(), old = findRecipe(list, name);
     list = list.filter(function(r){ return r !== old; });
-    list.push({name:name, s:s});
+    list.push({name:name, s:snapshot(), log:old ? logOf(old) : []});
     if(!writeRecipes(list)){ note("This browser would not store the recipe. Use Share link to keep it."); return; }
     setActive(name); $("rName").value = name;
     buildRecipes();
     note((old ? "Updated \u201c" : "Saved \u201c") + name + "\u201d.", old && function(){
-      var l = readRecipes().filter(function(r){ return nameKey(r.name) !== nameKey(name); });
-      l.push(old);
+      var l = readRecipes(), now = findRecipe(l, name);
+      l = l.filter(function(r){ return r !== now; });
+      l.push({name:old.name, s:old.s, log:logOf(now || old)});
       if(writeRecipes(l)){ buildRecipes(); note("Put the earlier \u201c" + old.name + "\u201d back."); }
     });
   }
@@ -1693,7 +1813,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     if(!writeRecipes(list.filter(function(x){ return x !== gone; }))){ note("Could not delete the recipe."); return; }
     if(on) setActive("");
     buildRecipes();
-    note("Deleted \u201c" + gone.name + "\u201d.", function(){
+    var bakes = logOf(gone).length;
+    note("Deleted \u201c" + gone.name + "\u201d" + (bakes ? " and its bake log" : "") + ".", function(){
       var l = readRecipes();
       if(!findRecipe(l, gone.name)) l.push(gone);
       if(!writeRecipes(l)) return;
