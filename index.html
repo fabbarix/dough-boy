@@ -293,6 +293,13 @@ footer.note{
   font-size:12.5px;color:var(--muted-solid);max-width:78ch;
 }
 footer.note code{font-family:var(--mono);font-size:11.5px;background:var(--surface-2);padding:1px 4px;border-radius:4px}
+/* ---------- ice ---------- */
+.ice{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:12px 18px 14px;border-top:1px solid var(--line);font-size:13px}
+.ice b{font-weight:600}
+.ice label{margin-left:auto}
+.ice input[type="number"]{width:74px}
+.ice p{flex-basis:100%;margin:0;line-height:1.45;color:var(--muted-solid)}
+.ice p b{font-family:var(--mono);font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
 /* ---------- bake log ---------- */
 .log-form{display:grid;gap:8px;margin-top:10px}
 .log-form textarea,.log-form input{
@@ -676,6 +683,13 @@ footer.note code{font-family:var(--mono);font-size:11.5px;background:var(--surfa
             <thead><tr><th>Ingredient</th><th class="wcol">Grams</th><th>% flour</th></tr></thead>
             <tbody id="rinfRows"></tbody>
           </table></div>
+          <div class="ice" id="iceBox">
+            <span>Water at <b id="iceT"></b></span>
+            <label for="tap">My tap water is</label>
+            <input type="number" id="tap" min="0" max="45" step="0.5" inputmode="decimal">
+            <span class="hint deg">&deg;C</span>
+            <p id="iceOut" role="status"></p>
+          </div>
         </section>
       </div>
 
@@ -1131,6 +1145,44 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
      figure; a hotter mixer puts more friction into the dough, so the constant
      is editable the way the rule of 22 is. */
   function waterTemp(){ return S.r55 - S.troom - S.tflour; }
+
+  /* ---------- ice ----------
+     Melting ice takes up as much heat as cooling its own weight of water by
+     80 C, so ice at 0 C stirred into tap water settles where
+       ice = water * (tap - target) / (tap + 80)
+     with the ice counted inside the water. The tap belongs to the kitchen, not
+     to a recipe, so it is kept on the device and left out of links. */
+  var TAP_KEY = "biga.tap.v1", TAP = null, TAP_IMP = -1, MELT = 80;
+  try{
+    var tapSaved = parseFloat(localStorage.getItem(TAP_KEY));
+    if(tapSaved >= 0 && tapSaved <= 45) TAP = tapSaved;
+  }catch(e){}
+  function icePlan(W){
+    var want = waterTemp(), goal = Math.max(want, 0);
+    if(TAP === null || !(W > 0)) return null;
+    if(TAP - want <= 0.5) return {ice:0, tap:W, warm:want - TAP > 0.5};
+    var ice = Math.round(W * (TAP - goal) / (TAP + MELT));
+    return {ice:ice, tap:W - ice, short:want < 0};
+  }
+  /* for the written method: "" until there is a tap temperature to work from */
+  function iceText(d){
+    var p = icePlan(d.rWater);
+    return p && p.ice ? " (" + gu(p.tap) + " from the tap plus " + gu(p.ice) + " of ice, stirred until it melts)" : "";
+  }
+  function renderIce(d){
+    var p = icePlan(d.rWater), el = $("tap"), msg;
+    $("iceBox").hidden = !(d.rWater > 0);
+    $("iceT").textContent = tmpU(waterTemp());
+    el.min = isImp() ? 32 : 0; el.max = isImp() ? 113 : 45; el.step = isImp() ? 1 : 0.5;
+    // leave a figure being typed alone, unless the units have just changed under it
+    if(document.activeElement !== el || TAP_IMP !== S.imp) el.value = TAP === null ? "" : isImp() ? Math.round(toF(TAP)) : num(TAP);
+    TAP_IMP = S.imp;
+    if(!p) msg = "Fill in your tap temperature to see how much ice to use.";
+    else if(p.ice) msg = "<b>" + gu(p.tap) + "</b> tap water + <b>" + gu(p.ice) + "</b> ice. Stir until the ice has melted."
+      + (p.short ? " That only gets down to " + tmpU(0) + ", so chill the flour too." : "");
+    else msg = "No ice needed." + (p.warm ? " Warm the water to " + tmpU(waterTemp()) + "." : "");
+    if($("iceOut").innerHTML !== msg) $("iceOut").innerHTML = msg;
+  }
   function waterSum(){ return isImp()
     ? Math.round(S.r55*9/5 + 96) + " \u2212 " + tmp(S.troom) + " \u2212 " + tmp(S.tflour)
     : num(S.r55) + " \u2212 " + num(S.troom) + " \u2212 " + num(S.tflour); }
@@ -1211,6 +1263,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   }
 
   function renderTables(d){
+    renderIce(d);
     $("sDough").innerHTML = gsm(d.W);
     $("sFlour").innerHTML = gsm(d.F);
     $("sWater").innerHTML = gsm(d.Wt);
@@ -1282,7 +1335,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     var steps = [
       ["Mix the biga", "Break <b>"+withCups(d.starter,"starter")+"</b> of starter into <b>"+withCups(Math.max(d.bAddW,0),"water")+"</b> of cool water, then rub in <b>"+withCups(Math.max(d.bAddF,0),"flour")+"</b> of flour until every crumb is damp. Shaggy, not smooth — a stiff biga at "+S.bh+"% is meant to look under-mixed."],
       ["Ferment "+num(S.tb)+" h", "Hold at "+envPhrase(S.envb)+". It is ready when it smells of yogurt and hazelnut and has roughly doubled; the hours above already follow the temperature, so trust the dough over the clock."],
-      ["Rinfresco", "Break the <b>"+gu(d.bigaMass)+"</b> of biga into <b>"+gu(Math.max(d.rWater,0))+"</b> of water at <b>"+tmpU(waterTemp())+"</b>, hold back a little to dissolve the salt. "+rinfAdd(BOLD,d)+", mix to a rough mass, rest 20 min."],
+      ["Rinfresco", "Break the <b>"+gu(d.bigaMass)+"</b> of biga into <b>"+gu(Math.max(d.rWater,0))+"</b> of water at <b>"+tmpU(waterTemp())+"</b>"+iceText(d)+", hold back a little to dissolve the salt. "+rinfAdd(BOLD,d)+", mix to a rough mass, rest 20 min."],
       ["Salt and develop", "Add <b>"+withCups(d.salt,"salt")+"</b> of salt with the reserved water and mix until the dough clears the bowl and passes a windowpane. Bring it off the mixer at <b>"+tmpU(S.tdf)+"</b>."],
       ["Bulk "+num(S.tk)+" h", bulkText()],
       ["Staglio", staglioText(BOLD)],
@@ -1340,7 +1393,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     L.push("RINFRESCO");
     L.push("  biga             "+gu(d.bigaMass));
     if(!d.noRinfFlour) L.push("  flour            "+gu(d.rFlour));
-    L.push("  water            "+gu(d.rWater));
+    L.push("  water            "+gu(d.rWater)+" at "+tmpU(waterTemp())+iceText(d));
     L.push("  salt             "+gu(d.salt));
     L.push("  malt             "+gu(d.malt));
     L.push("  = dough          "+gu(d.finalMass));
@@ -1613,6 +1666,15 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     $("copyOut").hidden = true;
     setActive(""); $("rName").value = ""; note(""); update();
   });
+
+  $("tap").addEventListener("input", function(){
+    var v = parseFloat($("tap").value);
+    if(!isFinite(v)) TAP = null;
+    else TAP = Math.min(45, Math.max(0, isImp() ? Math.round(toC(v)*10)/10 : v));
+    try{ if(TAP === null) localStorage.removeItem(TAP_KEY); else localStorage.setItem(TAP_KEY, String(TAP)); }catch(e){}
+    render();
+  });
+  $("tap").addEventListener("blur", function(){ setTimeout(render, 0); });
 
   /* ---------- saved recipes ----------
      Named snapshots of the settings, on this device only. The bake time and the
@@ -2089,7 +2151,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       ["Ferment " + num(S.tb) + " h", "Hold at " + envPhrase(S.envb)
         + ". It is ready when it smells of yogurt and hazelnut and has roughly doubled; the hours above already follow the temperature, so trust the dough over the clock."],
       ["Rinfresco", "Break the " + gu(d.bigaMass) + " of biga into " + gu(Math.max(d.rWater,0))
-        + " of water at " + tmpU(waterTemp()) + ", holding back a little to dissolve the salt. " + rinfAdd(PLAIN,d)
+        + " of water at " + tmpU(waterTemp()) + iceText(d) + ", holding back a little to dissolve the salt. " + rinfAdd(PLAIN,d)
         + ", mix to a rough mass, rest 20 minutes."],
       ["Salt and develop", "Add " + withCups(d.salt,"salt") + " of salt with the reserved water and mix until the dough clears the bowl and passes a windowpane. Bring it off the mixer at " + tmpU(S.tdf) + "."],
       ["Bulk " + num(S.tk) + " h", bulkText()],
