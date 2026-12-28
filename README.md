@@ -50,6 +50,9 @@ want — a round panetto, or a teglia sized by the Italian pan rule.
   `Biga formula / 80 / 45 / 20 %`. A section opens itself when a link carries a value it hides, and
   marks itself when you have changed one. Open or closed is a view preference, kept on the device and
   out of the share link.
+- **Bake log** hangs dated notes off a saved recipe. Each note keeps the settings in force when it was
+  written, so it still makes sense after the recipe has moved on. Notes are deleted with their recipe and
+  never leave the browser: the share link does not carry them.
 - **Share link** writes every setting into the address as query parameters, and every setting — shape,
   pan, unit, counts and formula — is remembered in `localStorage` for the next visit.
 - **My recipes** keeps named snapshots of the settings in `localStorage`: save, open, update, delete, with
